@@ -85,6 +85,17 @@ pub enum ServiceError {
     TransportClosed,
     #[error("Unexpected response type")]
     UnexpectedResponse,
+    /// A fallback `CustomResult` could not be decoded as the expected result.
+    /// A result already decoded as a different known variant yields `UnexpectedResponse`.
+    #[cfg(feature = "client")]
+    #[error("invalid {method} result{}{path}: {source}", if path.is_empty() { "" } else { " at " })]
+    ResponseDecode {
+        method: &'static str,
+        /// An empty path indicates an error at the result root.
+        path: String,
+        #[source]
+        source: serde_json::Error,
+    },
     #[error("subscription consumer lagged behind its {capacity}-message buffer")]
     SubscriptionLagged { capacity: usize },
     #[error("task cancelled for reason {}", reason.as_deref().unwrap_or("<unknown>"))]
@@ -100,7 +111,8 @@ pub enum ServiceError {
     /// An incoming response exceeded the transport's configured line length limit.
     #[error(
         "Incoming response exceeded the maximum line length ({max_line_length} bytes); \
-         raise it with AsyncRwTransport::with_max_line_length"
+         raise it with AsyncRwTransport::with_max_line_length \
+         (or TokioChildProcessBuilder::max_line_length for a child process)"
     )]
     ResponseTooLarge { max_line_length: usize },
 }
